@@ -2,37 +2,51 @@ package TP3;
 
 import java.io.*;
 import java.net.*;
+import java.util.Scanner;
+
 public class Client {
     public static void main(String[] args) {
+        try (Socket socket = new Socket("localhost", 1234)) {
+            System.out.println("Connecté au serveur : " + socket.getRemoteSocketAddress());
 
-        try  {
-            Socket socket = new Socket("localhost", 1234);
-            System.out.println("Je suis un client connecté au serveur " + socket.getRemoteSocketAddress());
+            try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+                 ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
+                 Scanner scanner = new Scanner(System.in)) {
 
+                System.out.println(in.readUTF());
 
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-                 BufferedReader clavier = new BufferedReader(new InputStreamReader(System.in));
-                 PrintWriter out = new PrintWriter(socket.getOutputStream(), true)) {
+                while (true) {
+                    System.out.print("Entrer une opération (ex: 4 + 2) ou '0' pour quitter : ");
+                    String ligne = scanner.nextLine();
 
-                String msgServeur = in.readLine();
-                System.out.println("Serveur: " + msgServeur);
+                    if (ligne.equalsIgnoreCase("0")) break;
 
-                System.out.println("Tapez des messages à envoyer au serveur :");
-                String ligne;
-                while ((ligne = clavier.readLine()) != null) {
-                    out.println(ligne);
-                    String reponse = in.readLine();
-                    if (reponse == null) break;
-                    System.out.println("Réponse: " + reponse);
+                    String[] parts = ligne.split(" ");
+                    if (parts.length != 3) {
+                        System.out.println("Format invalide. Utilisez: nombre opérateur nombre");
+                        continue;
+                    }
+
+                    try {
+                        double a = Double.parseDouble(parts[0]);
+                        String op = parts[1];
+                        double b = Double.parseDouble(parts[2]);
+
+                        Operation operation = new Operation(a, b, op);
+                        out.writeObject(operation);
+                        out.flush();
+
+                        String resultat = (String) in.readObject();
+                        System.out.println("-> " + resultat);
+
+                    } catch (NumberFormatException e) {
+                        System.out.println("Erreur: opérandes invalides.");
+                    }
                 }
             }
 
-        } catch (UnknownHostException e) {
-            System.err.println("Hôte inconnu: " + e.getMessage());
-        } catch (IOException e) {
-            System.err.println("Erreur E/S: " + e.getMessage());
+        } catch (IOException | ClassNotFoundException e) {
+            System.err.println("Erreur client : " + e.getMessage());
         }
-
-        System.out.println("Client terminé.");
     }
 }
